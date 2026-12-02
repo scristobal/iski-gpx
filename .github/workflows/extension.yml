@@ -1,0 +1,64 @@
+name: Extension
+
+# Tests and builds on every push / pull request (zip available as a workflow
+# artifact). Pushing a tag like v0.2.0 also publishes a GitHub release with
+# the zip attached; the tag sets the extension version.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Test
+        run: deno task test
+
+      - name: Build
+        run: deno task extension
+
+      - name: Version from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if ! [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,3}$ ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME is not a valid Chrome extension version (e.g. v1.2.3)"
+            exit 1
+          fi
+          jq --arg v "$version" '.version = $v' extension/manifest.json > manifest.json.tmp
+          mv manifest.json.tmp extension/manifest.json
+
+      - name: Package
+        run: |
+          version="$(jq -r .version extension/manifest.json)"
+          zip_name="iski-export-extension-${version}.zip"
+          (cd extension && zip -r "../${zip_name}" manifest.json dist icons -x 'icons/*.svg')
+          unzip -l "$zip_name"
+          echo "ZIP=${zip_name}" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension
+          path: ${{ env.ZIP }}
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$ZIP" \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Unzip, then in chrome://extensions turn on Developer mode, click Load unpacked and pick the unzipped folder. See the README for details."

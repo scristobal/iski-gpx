@@ -1,10 +1,15 @@
 import { type OAuthCredentials, oauthHeader } from "./oauth.ts";
-import type { UserToken } from "./chrome_login.ts";
+
+/** The user's OAuth access token pair (iski.cc keeps it in sessionStorage). */
+export interface UserToken {
+  token: string;
+  tokenSecret: string;
+}
 
 /**
- * Client for delphi.iski.cc. Signs every request with OAuth 1.0a and, when
- * there is no token yet or the API rejects the current one (HTTP 401, e.g.
- * expired), asks `login` for a fresh token and retries once.
+ * Client for delphi.iski.cc (the iski.cc API). Signs every request with
+ * OAuth 1.0a and, when there is no token yet or the API rejects the current one
+ * (HTTP 401, e.g. expired), asks `login` for a fresh token and retries once.
  */
 export class Delphi {
   #token?: UserToken;
@@ -39,8 +44,6 @@ export class Delphi {
             ...token,
           }),
           Accept: "application/json",
-          Origin: "https://iski.cc",
-          Referer: "https://iski.cc/",
         },
       });
 
@@ -64,11 +67,4 @@ export class Delphi {
     this.#freshThisRun = true;
     return this.#token;
   }
-}
-
-/** Reads the token pair stored in the environment (loaded from .env), if complete. */
-export function tokenFromEnv(): UserToken | undefined {
-  const token = Deno.env.get("ISKI_OAUTH_TOKEN");
-  const tokenSecret = Deno.env.get("ISKI_OAUTH_TOKEN_SECRET");
-  return token && tokenSecret ? { token, tokenSecret } : undefined;
 }

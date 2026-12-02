@@ -172,3 +172,33 @@ Deno.test("share: DST day 2021-03-28 counts elapsed time since midnight (Sölden
   assertEquals([r.startdateStoredAs, r.shareClock], ["utc", "elapsed"]);
   assertEquals(iso(r.points[0].time), "2021-03-28T08:53:22.000Z");
 });
+
+Deno.test("runIskiCc rebuilds GPX from an archive in any Store", async () => {
+  const { MemoryStore } = await import("./io.ts");
+  const { runIskiCc } = await import("./iski_cc.ts");
+  const store = new MemoryStore();
+  const quiet = { info() {}, warn() {}, error() {} };
+  await store.writeText(
+    "iski.cc/tracks_list.json",
+    JSON.stringify({
+      _embedded: {
+        tracks: [{
+          id: 2515434,
+          startdate: "2017-02-28T10:42:59Z",
+          resort_name: "Serfaus-Fiss-Ladis",
+          _links: {
+            shared: { href: "https://delphi.iski.cc/tracks/shared/x" },
+          },
+        }],
+      },
+    }),
+  );
+  await store.writeText(
+    "iski.cc/raw/2515434.share.json",
+    JSON.stringify({ path: [point(SERFAUS, hms(10, 42, 59))] }),
+  );
+  const r = await runIskiCc({ store, log: quiet });
+  assertEquals(r.share, 1);
+  const gpx = await store.readText("iski.cc/gpx/2515434.gpx");
+  assertEquals(gpx?.includes("<time>2017-02-28T09:42:59.000Z</time>"), true);
+});

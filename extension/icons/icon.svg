@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b8cf0" />
+      <stop offset="1" stop-color="#0a4fa8" />
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="url(#sky)" />
+  <!-- mountains -->
+  <path d="M12 104 L46 54 L64 78 L82 58 L116 104 Z" fill="#ffffff" />
+  <!-- snow line accents -->
+  <path d="M46 54 L36 69 L46 64 L54 70 Z M82 58 L74 70 L82 66 L90 71 Z"
+    fill="#cfe3ff" />
+  <!-- download arrow into the valley -->
+  <rect x="57" y="14" width="14" height="30" rx="3" fill="#ffffff" />
+  <path d="M42 40 L86 40 L64 66 Z" fill="#ffffff" stroke="#0a4fa8"
+    stroke-width="3" stroke-linejoin="round" />
+</svg>

@@ -7,10 +7,7 @@
  * Chrome is closed and the profile deleted.
  */
 
-export interface UserToken {
-  token: string;
-  tokenSecret: string;
-}
+import type { UserToken } from "./delphi.ts";
 
 export interface LoginOptions {
   /** Directory in which the temporary Chrome profile is created. */

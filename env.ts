@@ -1,4 +1,7 @@
-/** Small file helpers shared by the exporters. */
+/** Deno-only helpers for the CLI: .env handling and an on-disk Store. */
+
+import { dirname, join } from "@std/path";
+import type { Store } from "./io.ts";
 
 export const ENV_FILE = ".env";
 
@@ -43,16 +46,6 @@ export async function readTextIfExists(
   }
 }
 
-export async function exists(path: string): Promise<boolean> {
-  try {
-    await Deno.stat(path);
-    return true;
-  } catch (e) {
-    if (e instanceof Deno.errors.NotFound) return false;
-    throw e;
-  }
-}
-
 export function requireEnv(name: string): string {
   const value = Deno.env.get(name);
   if (!value) {
@@ -61,12 +54,33 @@ export function requireEnv(name: string): string {
   return value;
 }
 
-export function errorMessage(e: unknown): string {
-  if (e && typeof e === "object" && "issues" in e && Array.isArray(e.issues)) {
-    // zod: one line per issue instead of a JSON dump
-    return e.issues.map((i: { path: unknown[]; message: string }) =>
-      `${i.path.join(".") || "(root)"}: ${i.message}`
-    ).join("; ");
+/** Store backed by a directory on disk. */
+export class DenoStore implements Store {
+  constructor(private readonly root: string) {}
+
+  readText(path: string) {
+    return readTextIfExists(join(this.root, path));
   }
-  return e instanceof Error ? e.message : String(e);
+
+  async exists(path: string) {
+    try {
+      await Deno.stat(join(this.root, path));
+      return true;
+    } catch (e) {
+      if (e instanceof Deno.errors.NotFound) return false;
+      throw e;
+    }
+  }
+
+  async writeText(path: string, text: string) {
+    const file = join(this.root, path);
+    await Deno.mkdir(dirname(file), { recursive: true });
+    await Deno.writeTextFile(file, text);
+  }
+
+  async writeBytes(path: string, bytes: Uint8Array) {
+    const file = join(this.root, path);
+    await Deno.mkdir(dirname(file), { recursive: true });
+    await Deno.writeFile(file, bytes);
+  }
 }

@@ -1,12 +1,11 @@
 import { assertEquals, assertRejects } from "@std/assert";
 import { utcOffsetMs } from "./timezone.ts";
+import { pointsFromView, viewLabel } from "./iski_app.ts";
 import {
   applySetCookies,
   IskiApp,
   parseCookieHeader,
-  pointsFromView,
-  viewLabel,
-} from "./iski_app.ts";
+} from "./iski_app_session.ts";
 
 const track = (startedAtLocal: string, coords: number[][]) => ({
   id: "1",
@@ -174,3 +173,25 @@ Deno.test(
     assertEquals(reasons.length, 1);
   }),
 );
+
+Deno.test("runIskiApp rebuilds GPX from an archive in any Store", async () => {
+  const { MemoryStore } = await import("./io.ts");
+  const { runIskiApp } = await import("./iski_app.ts");
+  const store = new MemoryStore();
+  const quiet = { info() {}, warn() {}, error() {} };
+  await store.writeText(
+    "iski.app/activities.json",
+    JSON.stringify([{ type: "track", source_id: "2203928" }]),
+  );
+  await store.writeText(
+    "iski.app/raw/2203928.json",
+    JSON.stringify({
+      track: track("2019-01-24T13:26:22Z", [
+        [11.25, 47.25, 1000, epoch("2019-01-24T13:26:23Z")],
+      ]),
+    }),
+  );
+  await runIskiApp({ store, log: quiet });
+  const gpx = await store.readText("iski.app/gpx/2203928.gpx");
+  assertEquals(gpx?.includes("<time>2019-01-24T12:26:23.000Z</time>"), true);
+});
