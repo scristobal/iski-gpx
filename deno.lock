@@ -3,6 +3,7 @@
   "specifiers": {
     "jsr:@std/assert@1": "1.0.10",
     "jsr:@std/internal@^1.0.5": "1.0.5",
+    "npm:@photostructure/tz-lookup@11.8.0": "11.8.0",
     "npm:gpx-builder@*": "5.4.0",
     "npm:gpx-builder@5.4.0": "5.4.0",
     "npm:gpx-builder@^5.4.0": "5.4.0",
@@ -52,6 +53,9 @@
     },
     "@oozcitak/util@8.3.8": {
       "integrity": "sha512-T8TbSnGsxo6TDBJx/Sgv/BlVJL3tshxZP7Aq5R1mSnM5OcHY2dQaxLMu2+E8u3gN0MLOzdjurqN4ZRVuzQycOQ=="
+    },
+    "@photostructure/tz-lookup@11.8.0": {
+      "integrity": "sha512-RvTkAjjWAfgvoaHVXugwi9XOw4rwyrL8wuqox4PwRLW9FZwpmPhNUY31MgY7k5avK6sbD9S7i1/rUtM4A310/g=="
     },
     "argparse@1.0.10": {
       "integrity": "sha512-o5Roy6tNG4SL/FOkCAN6RzjiakZS25RLYFrcMttJqbdd8BWrnA+fGz57iN5Pb06pvBGvl5gQ0B48dJlslXvoTg==",
@@ -103,6 +107,7 @@
   "workspace": {
     "dependencies": [
       "jsr:@std/assert@1",
+      "npm:@photostructure/tz-lookup@11.8.0",
       "npm:gpx-builder@^5.4.0",
       "npm:oauth-1.0a@^2.2.6",
       "npm:zod@^3.24.1"

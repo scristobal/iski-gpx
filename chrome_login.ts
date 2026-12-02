@@ -1,11 +1,10 @@
 /**
- * Interactive iSKI login through a throwaway Chrome profile.
+ * Interactive logins through a throwaway Chrome profile.
  *
  * Chrome is started with a fresh, temporary user-data-dir and remote debugging
- * on a random local port. Once the user has logged in on iski.cc, the web app
- * keeps its OAuth access token pair in sessionStorage; we read it through the
- * DevTools protocol, close Chrome and delete the profile. The tokens are only
- * returned to the caller, never written to disk.
+ * on a random local port. While the user logs in, a site-specific check polls
+ * the open pages through the DevTools protocol; once it returns credentials,
+ * Chrome is closed and the profile deleted.
  */
 
 export interface UserToken {
@@ -16,10 +15,18 @@ export interface UserToken {
 export interface LoginOptions {
   /** Directory in which the temporary Chrome profile is created. */
   profileParent: string;
-  startUrl?: string;
   timeoutMs?: number;
   /** Only for automated checks: no visible window. */
   headless?: boolean;
+}
+
+/** What a login check can do with one open page. */
+export interface LoginPage {
+  url: string;
+  /** Evaluates a JS expression in the page (promises are awaited). */
+  evaluate(expression: string): Promise<unknown>;
+  /** All cookies (HttpOnly included) the browser would send to these URLs. */
+  cookies(urls: string[]): Promise<{ name: string; value: string }[]>;
 }
 
 export const CHROME_CANDIDATES = [
@@ -29,14 +36,6 @@ export const CHROME_CANDIDATES = [
   "chromium-browser",
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 ];
-
-const TOKEN_EXPRESSION = `(() => {
-  try {
-    const token = sessionStorage.getItem("oauth_token");
-    const tokenSecret = sessionStorage.getItem("oauth_token_secret");
-    return token && tokenSecret ? { token, tokenSecret } : null;
-  } catch { return null; }
-})()`;
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -88,27 +87,26 @@ async function listTargets(port: number): Promise<Target[]> {
   return await res.json();
 }
 
-/** Runs one Runtime.evaluate on a page target and returns its JSON value. */
-function evaluate(wsUrl: string, expression: string): Promise<unknown> {
+/** Sends one DevTools protocol command to a target and returns its result. */
+function cdp(
+  wsUrl: string,
+  method: string,
+  params: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(wsUrl);
     const timer = setTimeout(() => {
       ws.close();
       reject(new Error("DevTools call timed out"));
-    }, 5000);
-    ws.onopen = () =>
-      ws.send(JSON.stringify({
-        id: 1,
-        method: "Runtime.evaluate",
-        params: { expression, returnByValue: true },
-      }));
+    }, 10_000);
+    ws.onopen = () => ws.send(JSON.stringify({ id: 1, method, params }));
     ws.onmessage = (ev) => {
       const msg = JSON.parse(ev.data);
       if (msg.id !== 1) return;
       clearTimeout(timer);
       ws.close();
       if (msg.error) reject(new Error(msg.error.message));
-      else resolve(msg.result?.result?.value);
+      else resolve(msg.result ?? {});
     };
     ws.onerror = () => {
       clearTimeout(timer);
@@ -117,20 +115,39 @@ function evaluate(wsUrl: string, expression: string): Promise<unknown> {
   });
 }
 
-function isUserToken(v: unknown): v is UserToken {
-  return typeof v === "object" && v !== null &&
-    typeof (v as UserToken).token === "string" &&
-    typeof (v as UserToken).tokenSecret === "string";
+function loginPage(target: Target): LoginPage {
+  const ws = target.webSocketDebuggerUrl!;
+  return {
+    url: target.url,
+    async evaluate(expression) {
+      const r = await cdp(ws, "Runtime.evaluate", {
+        expression,
+        returnByValue: true,
+        awaitPromise: true,
+      });
+      return (r.result as { value?: unknown } | undefined)?.value;
+    },
+    async cookies(urls) {
+      const r = await cdp(ws, "Network.getCookies", { urls });
+      return (r.cookies as { name: string; value: string }[]) ?? [];
+    },
+  };
 }
 
-export async function loginWithChrome(
+/**
+ * Opens Chrome on `startUrl` and polls every page whose URL starts with
+ * `pageUrlPrefix` with `check` until it returns a value (the credentials).
+ */
+export async function loginWithChrome<T>(
+  startUrl: string,
+  pageUrlPrefix: string,
+  check: (page: LoginPage) => Promise<T | undefined>,
   {
     profileParent,
-    startUrl = "https://iski.cc/en/community/tracks",
     timeoutMs = 10 * 60 * 1000,
     headless = false,
   }: LoginOptions,
-): Promise<UserToken> {
+): Promise<T> {
   const profile = await Deno.makeTempDir({
     dir: profileParent,
     prefix: ".chrome-profile-",
@@ -186,20 +203,16 @@ export async function loginWithChrome(
         throw new Error("Chrome was closed before the login finished.");
       }
       if (Date.now() > deadline) {
-        throw new Error("Timed out waiting for the iSKI login.");
+        throw new Error("Timed out waiting for the login.");
       }
 
       const pages = (await listTargets(port).catch(() => [])).filter((t) =>
-        t.type === "page" && t.url.startsWith("https://iski.cc/") &&
+        t.type === "page" && t.url.startsWith(pageUrlPrefix) &&
         t.webSocketDebuggerUrl
       );
       for (const page of pages) {
-        const value = await evaluate(
-          page.webSocketDebuggerUrl!,
-          TOKEN_EXPRESSION,
-        )
-          .catch(() => null);
-        if (isUserToken(value)) return value;
+        const value = await check(loginPage(page)).catch(() => undefined);
+        if (value !== undefined) return value;
       }
       await delay(1000);
     }
@@ -207,4 +220,63 @@ export async function loginWithChrome(
     Deno.removeSignalListener("SIGINT", onInterrupt);
     await cleanup();
   }
+}
+
+// ------------------------------------------------------- site-specific logins
+
+const TOKEN_EXPRESSION = `(() => {
+  try {
+    const token = sessionStorage.getItem("oauth_token");
+    const tokenSecret = sessionStorage.getItem("oauth_token_secret");
+    return token && tokenSecret ? { token, tokenSecret } : null;
+  } catch { return null; }
+})()`;
+
+function isUserToken(v: unknown): v is UserToken {
+  return typeof v === "object" && v !== null &&
+    typeof (v as UserToken).token === "string" &&
+    typeof (v as UserToken).tokenSecret === "string";
+}
+
+/** iski.cc keeps its OAuth access token pair in sessionStorage. */
+export function loginIskiCc(opts: LoginOptions): Promise<UserToken> {
+  return loginWithChrome(
+    "https://iski.cc/en/community/tracks",
+    "https://iski.cc/",
+    async (page) => {
+      const v = await page.evaluate(TOKEN_EXPRESSION);
+      return isUserToken(v) ? v : undefined;
+    },
+    opts,
+  );
+}
+
+export const ISKI_APP = "https://www.iski.app";
+
+const WHOAMI_EXPRESSION =
+  `fetch("/api/user/whoami", { headers: { Accept: "application/json" } })
+  .then((r) => r.json()).then((j) => !!(j && j.user)).catch(() => false)`;
+
+/** Turns cookies into a Cookie request header value. */
+export function cookieHeader(
+  cookies: { name: string; value: string }[],
+): string {
+  return cookies.map((c) => `${c.name}=${c.value}`).join("; ");
+}
+
+/**
+ * iski.app uses an HttpOnly session cookie: once the page reports a logged-in
+ * user, all cookies for the site are returned as a Cookie header value.
+ */
+export function loginIskiApp(opts: LoginOptions): Promise<string> {
+  return loginWithChrome(
+    `${ISKI_APP}/login`,
+    `${ISKI_APP}/`,
+    async (page) => {
+      if ((await page.evaluate(WHOAMI_EXPRESSION)) !== true) return undefined;
+      const cookies = await page.cookies([`${ISKI_APP}/`]);
+      return cookies.length ? cookieHeader(cookies) : undefined;
+    },
+    opts,
+  );
 }

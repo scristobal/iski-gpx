@@ -22,7 +22,13 @@ export class Delphi {
     this.#token = token;
   }
 
+  /** Response body parsed as JSON. */
   async request(method: "GET" | "POST", url: string): Promise<unknown> {
+    return JSON.parse(await this.text(method, url));
+  }
+
+  /** Response body exactly as received. */
+  async text(method: "GET" | "POST", url: string): Promise<string> {
     while (true) {
       const token = this.#token ?? await this.#renew("No stored iSKI token.");
       const res = await fetch(url, {
@@ -49,7 +55,7 @@ export class Delphi {
           `${method} ${new URL(url).pathname} -> HTTP ${res.status}`,
         );
       }
-      return res.json();
+      return res.text();
     }
   }
 
@@ -65,46 +71,4 @@ export function tokenFromEnv(): UserToken | undefined {
   const token = Deno.env.get("ISKI_OAUTH_TOKEN");
   const tokenSecret = Deno.env.get("ISKI_OAUTH_TOKEN_SECRET");
   return token && tokenSecret ? { token, tokenSecret } : undefined;
-}
-
-/**
- * Returns dotenv `text` with each variable set: existing assignments are
- * replaced in place, missing ones appended. Values are single-quoted, which
- * Deno's --env-file reads literally.
- */
-export function setEnvVars(text: string, vars: Record<string, string>): string {
-  const lines = text === "" ? [] : text.replace(/\n$/, "").split("\n");
-  for (const [key, value] of Object.entries(vars)) {
-    if (/['\n\r]/.test(value)) {
-      throw new Error(`${key} has a value that cannot be stored in .env`);
-    }
-    const line = `${key}='${value}'`;
-    const at = lines.findIndex((l) =>
-      new RegExp(`^\\s*(export\\s+)?${key}\\s*=`).test(l)
-    );
-    if (at >= 0) lines[at] = line;
-    else lines.push(line);
-  }
-  return lines.join("\n") + "\n";
-}
-
-/** Stores the token pair in the env file (created with owner-only permissions). */
-export async function saveToken(
-  envFile: string,
-  token: UserToken,
-): Promise<void> {
-  let text = "";
-  try {
-    text = await Deno.readTextFile(envFile);
-  } catch (e) {
-    if (!(e instanceof Deno.errors.NotFound)) throw e;
-  }
-  await Deno.writeTextFile(
-    envFile,
-    setEnvVars(text, {
-      ISKI_OAUTH_TOKEN: token.token,
-      ISKI_OAUTH_TOKEN_SECRET: token.tokenSecret,
-    }),
-    { mode: 0o600 },
-  );
 }

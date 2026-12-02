@@ -4,7 +4,8 @@ import {
   assertRejects,
   assertThrows,
 } from "@std/assert";
-import { Delphi, setEnvVars } from "./delphi.ts";
+import { Delphi } from "./delphi.ts";
+import { setEnvVars } from "./env.ts";
 
 // ------------------------------------------------------------- setEnvVars
 

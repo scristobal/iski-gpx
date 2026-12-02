@@ -1,9 +1,10 @@
 {
   "tasks": {
-    "export": "deno run --quiet --env-file --allow-env=ISKI_CONSUMER_KEY,ISKI_CONSUMER_SECRET,ISKI_OAUTH_TOKEN,ISKI_OAUTH_TOKEN_SECRET --allow-net=delphi.iski.cc,share.iski.cc,127.0.0.1 --allow-run='google-chrome-stable,google-chrome,chromium,chromium-browser,/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --allow-read=out,.env --allow-write=out,.env main.ts",
+    "export": "deno run --quiet --env-file --allow-env=ISKI_CONSUMER_KEY,ISKI_CONSUMER_SECRET,ISKI_OAUTH_TOKEN,ISKI_OAUTH_TOKEN_SECRET,ISKI_APP_COOKIE --allow-net=delphi.iski.cc,share.iski.cc,www.iski.app,storage.iski.app,127.0.0.1 --allow-run='google-chrome-stable,google-chrome,chromium,chromium-browser,/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --allow-read=out,.env --allow-write=out,.env main.ts",
     "test": "deno test"
   },
   "imports": {
+    "@photostructure/tz-lookup": "npm:@photostructure/tz-lookup@11.8.0",
     "@std/assert": "jsr:@std/assert@1",
     "gpx-builder": "npm:gpx-builder@^5.4.0",
     "oauth-1.0a": "npm:oauth-1.0a@^2.2.6",
