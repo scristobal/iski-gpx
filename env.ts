@@ -49,7 +49,7 @@ export async function readTextIfExists(
 export function requireEnv(name: string): string {
   const value = Deno.env.get(name);
   if (!value) {
-    throw new Error(`${name} is not set (see README, put it in .env).`);
+    throw new Error(`${name} is not set; put it in .env (see .env.example).`);
   }
   return value;
 }
