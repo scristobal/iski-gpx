@@ -7,10 +7,21 @@ description: How the Chrome extension in extension/ works and what constrains it
 
 ## How it works
 
-- MV3, **no permissions**: one content script (`dist/content.js`, an IIFE bundle
-  of `extension/content.ts`) on `https://iski.cc/*` and
-  `https://www.iski.app/*`. It adds a floating "⬇ My iSKI data" button and a
-  panel inside a shadow DOM.
+- MV3, **no permissions**. Three bundles in `dist/` (IIFE, from
+  `extension/*.ts`):
+  - `content.js` on `https://iski.cc/*` and `https://www.iski.app/*`: a floating
+    "Export my iSKI data" button (inline icon, pulses for a few seconds after
+    load) and the export panel, inside a shadow DOM.
+  - `background.js` (service worker): clicking the toolbar icon sends the tab
+    `MSG.toggle`; if no content script answers (not an iSKI page, or opened
+    before the extension was installed) it sets `popup.html` for that tab and
+    opens it (falls back to opening iski.app). The content script says
+    `MSG.hello` on load; the worker clears the popup override, sets the "⬇"
+    badge and replies whether to open the panel right away.
+  - `popup.js` (`popup.html`): buttons to open iski.app / iski.cc in a new tab
+    via `MSG.openSite`; the panel opens there on load.
+  - Message names and site URLs live in `messages.ts`. The worker exposes
+    `globalThis.iskiExportOnActionClicked` only for the load test.
 - The export runs **in the site's tab**, with the user's existing login:
   - iski.cc: token pair from `sessionStorage`, OAuth consumer extracted from the
     site's `App.<hash>.js`, requests signed with `Delphi`.
@@ -40,10 +51,13 @@ deno run --allow-run=chromium --allow-net=127.0.0.1 --allow-read --allow-write \
   .claude/skills/chrome-extension/scripts/load_extension.ts [extension-dir] [chromium-binary]
 ```
 
-The load test starts headless Chromium with only this extension, opens both
-sites logged out and checks: the button is injected, the panel opens, the login
-check says "Not logged in", the share option shows only on iski.cc, and no
-exception was thrown from the extension. Exits 1 otherwise.
+The load test starts headless Chromium with only this extension and, through the
+background worker's DevTools session, checks on both sites (logged out): the
+button and its label, the toolbar badge, that a toolbar click opens the panel
+(login check says "Not logged in", share option only on iski.cc) and the page
+button closes it, and that the extension threw nothing. On a blank tab it checks
+that a toolbar click sets the popup, follows it to iski.app and expects the
+panel to open there. Exits 1 if anything fails.
 
 - Branded Google Chrome ignores `--load-extension` (since v137); use Chromium or
   Chrome for Testing.
@@ -55,10 +69,10 @@ exception was thrown from the extension. Exits 1 otherwise.
 ## Release
 
 `.github/workflows/extension.yml` runs on every push / PR: tests, build, bundle
-check, then uploads `iski-export-extension-<version>.zip` (manifest, dist,
-icons) as an artifact. Pushing a tag `vX.Y.Z` (a valid Chrome version: 1–4 dot
-separated integers) also sets that version in the manifest and publishes a
-GitHub release with the zip:
+check, then uploads `iski-export-extension-<version>.zip` (manifest, popup.html,
+dist, icons — add new top-level extension files to the zip step) as an artifact.
+Pushing a tag `vX.Y.Z` (a valid Chrome version: 1–4 dot separated integers) also
+sets that version in the manifest and publishes a GitHub release with the zip:
 
 ```sh
 git tag v0.2.0 && git push origin v0.2.0

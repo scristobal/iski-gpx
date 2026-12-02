@@ -25,7 +25,9 @@ CLI (Deno only): `main.ts` (entry, flags), `env.ts` (`.env`, `DenoStore`),
 `chrome_login.ts` (logins in a throwaway Chrome profile via the DevTools
 protocol), `iski_app_session.ts` (cookie-jar client for iski.app).
 
-Extension: `extension/content.ts` (UI + wiring, runs in the site's tab),
+Extension: `extension/content.ts` (page button + panel + export wiring, runs in
+the site's tab), `extension/background.ts` (toolbar icon), `extension/popup.ts`
+/ `popup.html` (menu outside the iSKI sites), `extension/messages.ts`,
 `extension/fs_store.ts` (File System Access `Store`), `extension/manifest.json`,
 `extension/icons/`. CI and releases: `.github/workflows/extension.yml`.
 

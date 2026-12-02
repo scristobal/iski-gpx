@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
+/// <reference types="@types/chrome" />
 
 /**
  * Content script for iski.cc and www.iski.app: adds a "Download my data"
@@ -14,6 +15,7 @@ import { errorMessage, type Log } from "../io.ts";
 import { type AppApi, runIskiApp } from "../iski_app.ts";
 import { runIskiCc } from "../iski_cc.ts";
 import { canPickFolders, FsStore, pickFolder } from "./fs_store.ts";
+import { type HelloReply, type Message, MSG } from "./messages.ts";
 
 type Site = "iski.cc" | "iski.app";
 const site: Site | undefined = location.hostname === "iski.cc"
@@ -95,14 +97,26 @@ async function iskiAppLoggedIn(): Promise<boolean> {
 const CSS = `
   :host { all: initial; }
   * { box-sizing: border-box; font: 13px/1.4 system-ui, sans-serif; }
-  .fab { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647;
-    background: #0a5cc2; color: #fff; border: 0; border-radius: 20px;
-    padding: 9px 14px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
-  .panel { position: fixed; right: 16px; bottom: 64px; z-index: 2147483647;
-    width: min(420px, calc(100vw - 32px)); max-height: 70vh; display: flex;
+  .fab { position: fixed; right: 20px; bottom: 20px; z-index: 2147483647;
+    display: flex; align-items: center; gap: 10px;
+    background: #0a5cc2; color: #fff; border: 2px solid #fff; border-radius: 28px;
+    padding: 8px 18px 8px 8px; cursor: pointer; font-size: 15px; font-weight: 600;
+    box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+  .fab:hover { background: #0b4fa6; }
+  .fab span { font-size: 16px; font-weight: 600; letter-spacing: .01em; }
+  .fab svg { width: 34px; height: 34px; flex: none; }
+  .fab.attention { animation: pulse 1.4s ease-out 4; }
+  @keyframes pulse {
+    0% { box-shadow: 0 4px 14px rgba(0,0,0,.35), 0 0 0 0 rgba(10,92,194,.65); }
+    100% { box-shadow: 0 4px 14px rgba(0,0,0,.35), 0 0 0 22px rgba(10,92,194,0); } }
+  .panel { position: fixed; right: 20px; bottom: 84px; z-index: 2147483647;
+    width: min(420px, calc(100vw - 40px)); max-height: 70vh; display: flex;
     flex-direction: column; gap: 8px; padding: 14px; background: #fff;
     color: #1a1a1a; border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,.35); }
   .panel[hidden] { display: none; }
+  .head { display: flex; align-items: center; justify-content: space-between; }
+  .close { border: 0; background: none; font-size: 20px; line-height: 1;
+    color: #555; cursor: pointer; padding: 0 4px; }
   h2 { margin: 0; font-size: 15px; font-weight: 600; }
   .muted { color: #555; }
   label { display: flex; gap: 6px; align-items: flex-start; }
@@ -128,12 +142,35 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
+/** The extension icon (extension/icons/icon.svg), inlined so the page needs no access to extension files. */
+const ICON_SVG =
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="iski-export-sky" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#3b8cf0"/><stop offset="1" stop-color="#0a4fa8"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="url(#iski-export-sky)" stroke="#fff" stroke-width="6"/>
+  <path d="M12 104 L46 54 L64 78 L82 58 L116 104 Z" fill="#fff"/>
+  <path d="M46 54 L36 69 L46 64 L54 70 Z M82 58 L74 70 L82 66 L90 71 Z" fill="#cfe3ff"/>
+  <rect x="57" y="14" width="14" height="30" rx="3" fill="#fff"/>
+  <path d="M42 40 L86 40 L64 66 Z" fill="#fff" stroke="#0a4fa8" stroke-width="3" stroke-linejoin="round"/>
+</svg>`;
+
 function mount(site: Site) {
   const host = el("div", { id: "iski-export-host" });
   const root = host.attachShadow({ mode: "open" });
   root.append(el("style", { textContent: CSS }));
 
-  const fab = el("button", { className: "fab", textContent: "⬇ My iSKI data" });
+  const fab = el("button", {
+    className: "fab attention",
+    title: "Download your iSKI tracks (raw data, GPX, photos)",
+  });
+  fab.innerHTML = ICON_SVG;
+  fab.append(el("span", { textContent: "Export my iSKI data" }));
+  setTimeout(() => fab.classList.remove("attention"), 6000);
+  const close = el("button", {
+    className: "close",
+    textContent: "×",
+    title: "Close",
+  });
   const status = el("div", {
     className: "muted",
     textContent: "Checking login…",
@@ -156,7 +193,12 @@ function mount(site: Site) {
   const panel = el(
     "div",
     { className: "panel", hidden: true },
-    el("h2", { textContent: `Download my ${site} data` }),
+    el(
+      "div",
+      { className: "head" },
+      el("h2", { textContent: `Download my ${site} data` }),
+      close,
+    ),
     el("div", {
       className: "muted",
       textContent:
@@ -220,10 +262,30 @@ function mount(site: Site) {
     host.dataset.ready = String(loggedIn);
   }
 
-  fab.addEventListener("click", () => {
-    panel.hidden = !panel.hidden;
-    if (!panel.hidden) checkReady();
-  });
+  function showPanel(show: boolean) {
+    panel.hidden = !show;
+    fab.classList.remove("attention");
+    if (show) checkReady();
+  }
+
+  fab.addEventListener("click", () => showPanel(!!panel.hidden));
+  close.addEventListener("click", () => showPanel(false));
+
+  // Toolbar icon: the background worker asks us to toggle the panel.
+  chrome.runtime.onMessage.addListener(
+    (msg: Message, _sender, sendResponse: (r: boolean) => void) => {
+      if (msg.type !== MSG.toggle) return;
+      showPanel(!!panel.hidden);
+      sendResponse(true);
+    },
+  );
+  // Announce this iSKI page (badge, toolbar behaviour); open the panel right
+  // away when the user came here through the extension's popup.
+  chrome.runtime.sendMessage({ type: MSG.hello } satisfies Message)
+    .then((reply?: HelloReply) => {
+      if (reply?.openPanel) showPanel(true);
+    })
+    .catch(() => {/* extension reloaded or worker unavailable */});
 
   stop.addEventListener("click", () => running?.abort());
 

@@ -34,8 +34,8 @@ jobs:
       # but crashes in the browser; the bundler's require shim gives it away.
       - name: Check bundle is browser-safe
         run: |
-          if grep -q 'Dynamic require of' extension/dist/content.js; then
-            echo "::error::extension/dist/content.js contains a Node.js require; it will crash in the browser"
+          if grep -l 'Dynamic require of' extension/dist/*.js; then
+            echo "::error::an extension bundle (listed above) contains a Node.js require; it will crash in the browser"
             exit 1
           fi
 
@@ -54,7 +54,7 @@ jobs:
         run: |
           version="$(jq -r .version extension/manifest.json)"
           zip_name="iski-export-extension-${version}.zip"
-          (cd extension && zip -r "../${zip_name}" manifest.json dist icons -x 'icons/*.svg')
+          (cd extension && zip -r "../${zip_name}" manifest.json popup.html dist icons -x 'icons/*.svg')
           unzip -l "$zip_name"
           echo "ZIP=${zip_name}" >> "$GITHUB_ENV"
 

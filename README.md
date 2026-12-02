@@ -7,7 +7,9 @@ Download your own iSKI ski tracks (raw data, GPX files, photos) from
 **Chrome extension:** get the zip from the
 [latest release](https://github.com/scristobal/iski-gpx/releases/latest), unzip
 it, open `chrome://extensions`, turn on Developer mode and **Load unpacked** the
-folder. Then log in on either site and click **⬇ My iSKI data**.
+folder (pin it from the puzzle-piece menu so its icon stays visible). Then log
+in on either site and click the extension's icon, or the **Export my iSKI data**
+button in the bottom-right corner of the page.
 
 **Command line:** `cp .env.example .env`, add the iski.cc consumer key and
 secret, then `deno task export`.

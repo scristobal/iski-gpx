@@ -9,10 +9,25 @@
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
+  "action": {
+    "default_title": "Export my iSKI data",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "background": {
+    "service_worker": "dist/background.js"
+  },
   "content_scripts": [
     {
-      "matches": ["https://iski.cc/*", "https://www.iski.app/*"],
-      "js": ["dist/content.js"],
+      "matches": [
+        "https://iski.cc/*",
+        "https://www.iski.app/*"
+      ],
+      "js": [
+        "dist/content.js"
+      ],
       "run_at": "document_idle"
     }
   ]

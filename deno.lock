@@ -6,6 +6,7 @@
     "jsr:@std/internal@^1.0.14": "1.0.14",
     "jsr:@std/path@^1.1.6": "1.1.6",
     "npm:@photostructure/tz-lookup@11.8.0": "11.8.0",
+    "npm:@types/chrome@~0.3.9": "0.3.9",
     "npm:oauth-1.0a@2.2.6": "2.2.6",
     "npm:oauth-1.0a@^2.2.6": "2.2.6",
     "npm:zod@^4.6.7": "4.6.7"
@@ -31,6 +32,15 @@
     "@photostructure/tz-lookup@11.8.0": {
       "integrity": "sha512-RvTkAjjWAfgvoaHVXugwi9XOw4rwyrL8wuqox4PwRLW9FZwpmPhNUY31MgY7k5avK6sbD9S7i1/rUtM4A310/g=="
     },
+    "@types/chrome@0.3.9": {
+      "integrity": "sha512-zZP3RKBKKMOid/kHMdZ2y86bufkh4MGGXa9PE/prbqZGWW4jp+2dFVf8ztUVO9QhwCz6Dy2VYQst3pgFjy2HzQ==",
+      "dependencies": [
+        "@types/har-format"
+      ]
+    },
+    "@types/har-format@1.2.16": {
+      "integrity": "sha512-fluxdy7ryD3MV6h8pTfTYpy/xQzCFC7m89nOH9y94cNqJ1mDIDPut7MnRHI3F6qRmh/cT2fUjG1MLdCNb4hE9A=="
+    },
     "oauth-1.0a@2.2.6": {
       "integrity": "sha512-6bkxv3N4Gu5lty4viIcIAnq5GbxECviMBeKR3WX/q87SPQ8E8aursPZUtsXDnxCs787af09WPRBLqYrf/lwoYQ=="
     },
@@ -43,6 +53,7 @@
       "jsr:@std/assert@^1.0.19",
       "jsr:@std/path@^1.1.6",
       "npm:@photostructure/tz-lookup@11.8.0",
+      "npm:@types/chrome@~0.3.9",
       "npm:oauth-1.0a@^2.2.6",
       "npm:zod@^4.6.7"
     ]
