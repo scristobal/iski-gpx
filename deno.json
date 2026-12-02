@@ -6,10 +6,9 @@
   },
   "imports": {
     "@photostructure/tz-lookup": "npm:@photostructure/tz-lookup@11.8.0",
-    "@std/assert": "jsr:@std/assert@1",
-    "@std/path": "jsr:@std/path@1",
-    "gpx-builder": "npm:gpx-builder@^5.4.0",
+    "@std/assert": "jsr:@std/assert@^1.0.19",
+    "@std/path": "jsr:@std/path@^1.1.6",
     "oauth-1.0a": "npm:oauth-1.0a@^2.2.6",
-    "zod": "npm:zod@^3.24.1"
+    "zod": "npm:zod@^4.6.7"
   }
 }

@@ -40,15 +40,15 @@ export interface AppApi {
 
 const listPageSchema = z.object({
   activities: z.array(
-    z.object({ type: z.string(), source_id: z.coerce.string() }).passthrough(),
+    z.looseObject({ type: z.string(), source_id: z.coerce.string() }),
   ),
   pagination: z.object({ total_pages: z.number(), total_results: z.number() }),
 });
 
 const pictureSchema = z.object({
   id: z.coerce.string(),
-  original: z.string().url(),
-}).passthrough();
+  original: z.url(),
+}).loose();
 
 const viewSchema = z.object({
   track: z.object({

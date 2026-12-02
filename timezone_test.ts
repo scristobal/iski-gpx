@@ -88,3 +88,12 @@ Deno.test("GPX carries name, description and UTC point times", () => {
     ]
   ) assertEquals(gpx.includes(s), true, s);
 });
+
+Deno.test("GPX text is escaped and numbers never use exponents", async () => {
+  const { decimal, escapeXml } = await import("./gpx.ts");
+  assertEquals(escapeXml("Ski & <Fun>"), "Ski &amp; &lt;Fun&gt;");
+  assertEquals(decimal(10.60943), "10.60943");
+  assertEquals(decimal(2605.66666667), "2605.66666667");
+  assertEquals(decimal(5e-7), "0.0000005");
+  assertEquals(decimal(-1e-7), "-0.0000001");
+});

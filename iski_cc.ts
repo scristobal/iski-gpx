@@ -44,7 +44,7 @@ const hrefSchema = z.object({ href: z.string() });
 
 export const trackSchema = z.object({
   id: z.coerce.string(),
-  startdate: z.string().datetime({ offset: true }),
+  startdate: z.iso.datetime({ offset: true }),
   resort_name: z.string().nullish(),
   _links: z.object({
     share: hrefSchema.optional(),
