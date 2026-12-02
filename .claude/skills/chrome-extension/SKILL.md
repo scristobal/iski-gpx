@@ -59,6 +59,18 @@ button closes it, and that the extension threw nothing. On a blank tab it checks
 that a toolbar click sets the popup, follows it to iski.app and expects the
 panel to open there. Exits 1 if anything fails.
 
+README screenshots (`docs/screenshots/`) are generated, never hand-made —
+regenerate them whenever the extension's UI changes:
+
+```sh
+deno run --allow-run=chromium --allow-net=127.0.0.1 --allow-read --allow-write \
+  .claude/skills/chrome-extension/scripts/screenshots.ts
+```
+
+It uses a fresh logged-out profile (no personal data), a dummy token for the
+"ready" panel, and blurs the iSKI page so the shots show the extension, not
+iSKI's branding. Large shots are WebP to keep the repo small.
+
 - Branded Google Chrome ignores `--load-extension` (since v137); use Chromium or
   Chrome for Testing.
 - Pages take a few seconds to load; flaky "not injected" without an exception is
